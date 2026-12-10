@@ -1,0 +1,7 @@
+flask
+opencv-python
+numpy
+ultralytics
+# Add the face-recognition and ReID libraries used in main.py below, for example:
+# torch
+# torchvision

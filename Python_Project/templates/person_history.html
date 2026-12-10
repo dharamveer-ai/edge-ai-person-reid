@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Person History</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #0b1220;
+            color: #ffffff;
+            padding: 30px;
+        }
+
+        .history-container {
+            max-width: 1100px;
+            margin: auto;
+        }
+
+        .top-section {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .page-title {
+            font-size: 26px;
+            font-weight: 600;
+        }
+
+        .subtitle {
+            color: #94a3b8;
+            margin-top: 8px;
+            font-size: 14px;
+        }
+
+        .back-button {
+            text-decoration: none;
+            background: #2563eb;
+            color: white;
+            padding: 11px 18px;
+            border-radius: 7px;
+            font-size: 14px;
+        }
+
+        .back-button:hover {
+            background: #1d4ed8;
+        }
+
+        .info-card {
+            background: #151f30;
+            border: 1px solid #263449;
+            border-radius: 12px;
+            padding: 22px;
+            margin-bottom: 25px;
+        }
+
+        .person-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .person-id {
+            font-size: 22px;
+            font-weight: 600;
+        }
+
+        .date-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .date-control label {
+            color: #94a3b8;
+            font-size: 14px;
+        }
+
+        input[type="date"] {
+            background: #0b1220;
+            color: white;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            padding: 9px;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 18px;
+            margin-bottom: 25px;
+        }
+
+        .summary-card {
+            background: #151f30;
+            border: 1px solid #263449;
+            border-radius: 10px;
+            padding: 20px;
+        }
+
+        .summary-label {
+            color: #94a3b8;
+            font-size: 14px;
+        }
+
+        .summary-number {
+            font-size: 28px;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+
+        .entry-number {
+            color: #22c55e;
+        }
+
+        .exit-number {
+            color: #ef4444;
+        }
+
+        .history-card {
+            background: #151f30;
+            border: 1px solid #263449;
+            border-radius: 12px;
+            padding: 22px;
+        }
+
+        .section-title {
+            font-size: 19px;
+            margin-bottom: 20px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 450px;
+        }
+
+        th,
+        td {
+            text-align: left;
+            padding: 15px;
+            border-bottom: 1px solid #263449;
+            font-size: 14px;
+        }
+
+        th {
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        .event-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .enter-badge {
+            background: rgba(34, 197, 94, 0.15);
+            color: #4ade80;
+        }
+
+        .exit-badge {
+            background: rgba(239, 68, 68, 0.15);
+            color: #f87171;
+        }
+
+        .message {
+            color: #94a3b8;
+            text-align: center;
+            padding: 30px;
+            font-size: 14px;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 15px;
+            }
+
+            .summary-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .page-title {
+                font-size: 22px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="history-container">
+
+        <div class="top-section">
+
+            <div>
+                <h1 class="page-title">Person History</h1>
+
+                <p class="subtitle">
+                    Complete entry and exit records
+                </p>
+            </div>
+
+            <a href="/" class="back-button">
+                ← Back to Dashboard
+            </a>
+
+        </div>
+
+        <div class="info-card">
+
+            <div class="person-info">
+
+                <div class="person-id">
+                    Person ID: {{ person_id }}
+                </div>
+
+                <div class="date-control">
+
+                    <label for="history-date">
+                        Select Date:
+                    </label>
+
+                    <input
+                        type="date"
+                        id="history-date"
+                        value="{{ selected_date }}"
+                    >
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="summary-grid">
+
+            <div class="summary-card">
+
+                <div class="summary-label">
+                    Total Entries
+                </div>
+
+                <div
+                    class="summary-number entry-number"
+                    id="total-entries"
+                >
+                    0
+                </div>
+
+            </div>
+
+            <div class="summary-card">
+
+                <div class="summary-label">
+                    Total Exits
+                </div>
+
+                <div
+                    class="summary-number exit-number"
+                    id="total-exits"
+                >
+                    0
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="history-card">
+
+            <h2 class="section-title">
+                Entry / Exit Timeline
+            </h2>
+
+            <div class="table-wrapper">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th>Sr. No.</th>
+                            <th>Event Type</th>
+                            <th>Date</th>
+                            <th>Time</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="history-table-body">
+
+                        <tr>
+                            <td colspan="4" class="message">
+                                Loading history...
+                            </td>
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+
+        const personId = Number("{{ person_id }}");
+
+        const dateInput = document.getElementById("history-date");
+
+        const tableBody = document.getElementById(
+            "history-table-body"
+        );
+
+        // Load person's history for selected date
+        async function loadPersonHistory() {
+
+            const selectedDate = dateInput.value;
+
+            if (!selectedDate) {
+                return;
+            }
+
+            tableBody.innerHTML = `
+                <tr>
+                    <td colspan="4" class="message">
+                        Loading history...
+                    </td>
+                </tr>
+            `;
+
+            try {
+
+                const response = await fetch(
+                    `/person_history/${personId}?date=${encodeURIComponent(selectedDate)}`
+                );
+
+                if (!response.ok) {
+                    throw new Error("Unable to load history");
+                }
+
+                const data = await response.json();
+
+                if (!Array.isArray(data.events)) {
+                    throw new Error("Invalid history data received");
+                }
+
+                const events = data.events;
+
+                let entries = 0;
+                let exits = 0;
+
+                events.forEach(event => {
+
+                    if (event.Event_type === "ENTER") {
+                        entries++;
+                    }
+
+                    if (event.Event_type === "EXIT") {
+                        exits++;
+                    }
+
+                });
+
+                document.getElementById("total-entries").textContent =
+                    entries;
+
+                document.getElementById("total-exits").textContent =
+                    exits;
+
+                if (events.length === 0) {
+
+                    tableBody.innerHTML = `
+                        <tr>
+                            <td colspan="4" class="message">
+                                No records found for this date.
+                            </td>
+                        </tr>
+                    `;
+
+                    return;
+                }
+
+                tableBody.innerHTML = events.map((event, index) => {
+
+                    const isEntry = event.Event_type === "ENTER";
+
+                    const badgeClass = isEntry
+                        ? "enter-badge"
+                        : "exit-badge";
+
+                    const eventLabel = isEntry
+                        ? "ENTER"
+                        : "EXIT";
+
+                    const parts = event.Event_time.split(" ");
+
+                    const date = parts[0];
+                    const time = parts[1] || "";
+
+                    return `
+                        <tr>
+                            <td>${index + 1}</td>
+
+                            <td>
+                                <span class="event-badge ${badgeClass}">
+                                    ${eventLabel}
+                                </span>
+                            </td>
+
+                            <td>${date}</td>
+
+                            <td>${time}</td>
+                        </tr>
+                    `;
+
+                }).join("");
+
+            }
+
+            catch (error) {
+
+                console.error(error);
+
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="message">
+                            Error loading person history.
+                        </td>
+                    </tr>
+                `;
+
+            }
+
+        }
+
+        // Change date and update browser URL
+        dateInput.addEventListener("change", function() {
+
+            const selectedDate = dateInput.value;
+
+            if (!selectedDate) {
+                return;
+            }
+
+            const newUrl =
+                `/person/${personId}?date=${encodeURIComponent(selectedDate)}`;
+
+            window.history.replaceState({}, "", newUrl);
+
+            loadPersonHistory();
+
+        });
+
+        // Initial history loading
+        loadPersonHistory();
+
+    </script>
+
+</body>
+
+</html>

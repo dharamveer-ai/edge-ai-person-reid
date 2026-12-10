@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+tempCodeRunnerFile.py
+*_backup.py
+
+# Data and personal information (never upload)
+*.db
+*.sqlite
+*.sqlite3
+captured_images/
+gallery/
+embeddings/
+*.npy
+
+# Model weights and videos (too large for GitHub)
+*.pt
+*.onnx
+*.engine
+*.mp4
+*.avi
+
+# Logs and editor files
+*.log
+kernel.errors.txt
+.vscode/
+.idea/
+.DS_Store

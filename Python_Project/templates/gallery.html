@@ -1,0 +1,411 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Person Gallery | Room Monitor</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+                Roboto, Helvetica, Arial, sans-serif;
+            background: #0b1329;
+            color: #f8fafc;
+            min-height: 100vh;
+            padding: 28px;
+        }
+
+        .page-container {
+            max-width: 1500px;
+            margin: auto;
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 28px;
+            flex-wrap: wrap;
+        }
+
+        .page-header h1 {
+            font-size: 25px;
+            margin-bottom: 5px;
+        }
+
+        .page-header p {
+            color: #94a3b8;
+            font-size: 13px;
+        }
+
+        .back-link {
+            background: #0077ff;
+            color: white;
+            text-decoration: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .back-link:hover {
+            background: #0064d9;
+        }
+
+        .gallery-summary {
+            background: #0f1936;
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+            padding: 17px 20px;
+            margin-bottom: 22px;
+            color: #cbd5e1;
+            font-size: 14px;
+        }
+
+        .gallery-day {
+            background: #0f1936;
+            border: 1px solid #1e293b;
+            border-radius: 13px;
+            padding: 18px;
+            margin-bottom: 22px;
+        }
+
+        .gallery-day-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            gap: 10px;
+        }
+
+        .gallery-day-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .gallery-day-total {
+            color: #94a3b8;
+            font-size: 12px;
+        }
+
+        /* One horizontal row for all persons of a date */
+        .gallery-day-grid {
+            display: flex;
+            gap: 14px;
+            overflow-x: auto;
+            padding-bottom: 12px;
+        }
+
+        .person-card {
+            flex: 0 0 190px;
+            background: #17244a;
+            border: 1px solid #233563;
+            border-radius: 10px;
+            overflow: hidden;
+            text-align: center;
+        }
+
+        .person-image {
+            width: 100%;
+            height: 150px;
+            background: #070d1e;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .person-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .no-photo {
+            color: #64748b;
+            font-size: 12px;
+        }
+
+        .person-details {
+            padding: 12px;
+        }
+
+        .person-id {
+            color: #38bdf8;
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 9px;
+        }
+
+        .person-counts {
+            color: #cbd5e1;
+            font-size: 12px;
+            line-height: 1.8;
+            margin-bottom: 12px;
+        }
+
+        .history-link {
+            display: block;
+            background: #0077ff;
+            color: white;
+            text-decoration: none;
+            padding: 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .history-link:hover {
+            background: #0064d9;
+        }
+
+        .status-message {
+            text-align: center;
+            padding: 35px 15px;
+            color: #94a3b8;
+            background: #0f1936;
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+        }
+
+        .gallery-day-grid::-webkit-scrollbar {
+            height: 7px;
+        }
+
+        .gallery-day-grid::-webkit-scrollbar-track {
+            background: #0b1329;
+            border-radius: 10px;
+        }
+
+        .gallery-day-grid::-webkit-scrollbar-thumb {
+            background: #33466f;
+            border-radius: 10px;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 15px;
+            }
+
+            .page-header h1 {
+                font-size: 21px;
+            }
+
+            .person-card {
+                flex-basis: 165px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="page-container">
+
+        <!-- HEADER -->
+        <header class="page-header">
+
+            <div>
+                <h1>Person Gallery</h1>
+                <p>All recorded persons — Date-wise Records</p>
+            </div>
+
+            <a href="/" class="back-link">
+                ← Back to Dashboard
+            </a>
+
+        </header>
+
+        <!-- SUMMARY -->
+        <div class="gallery-summary" id="gallery-summary">
+            Loading gallery information...
+        </div>
+
+        <!-- DATE-WISE GALLERY -->
+        <div id="gallery-container">
+            <div class="status-message">
+                Loading person records...
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+
+        async function loadGallery() {
+
+            const container =
+                document.getElementById("gallery-container");
+
+            const summary =
+                document.getElementById("gallery-summary");
+
+            try {
+
+                const response = await fetch("/get_gallery");
+
+                if (!response.ok) {
+                    throw new Error("Gallery data could not be loaded.");
+                }
+
+                const allGalleryData = await response.json();
+
+                const galleryData = allGalleryData.filter(
+                    day => day.date >= "2026-11-07"
+                );
+
+                if (!Array.isArray(galleryData) ||
+                    galleryData.length === 0) {
+
+                    summary.innerText = "Total recorded dates: 0";
+
+                    container.innerHTML = `
+                        <div class="status-message">
+                            No person records found.
+                        </div>
+                    `;
+
+                    return;
+                }
+
+                let totalPersons = 0;
+
+                galleryData.forEach(day => {
+                    totalPersons += (day.persons || []).length;
+                });
+
+                summary.innerText =
+                    `Total recorded dates: ${galleryData.length}
+                    | Total date-wise person records: ${totalPersons}`;
+
+                container.innerHTML = galleryData.map(day => {
+
+                    const formattedDate = new Date(
+                        day.date + "T00:00:00"
+                    ).toLocaleDateString("en-GB", {
+                        day: "2-digit",
+                        month: "long",
+                        year: "numeric"
+                    });
+
+                    const persons = day.persons || [];
+
+                    const personsHTML = persons.map(person => {
+
+                        const photoHTML = person.photo_url
+                            ? `
+                                <img
+                                    src="${person.photo_url}"
+                                    alt="Person ${person.Person_id}"
+                                    loading="lazy"
+                                    onerror="
+                                        this.style.display='none';
+                                        this.nextElementSibling.style.display='block';
+                                    "
+                                >
+                                <div class="no-photo"
+                                     style="display:none;">
+                                    No Photo Available
+                                </div>
+                            `
+                            : `
+                                <div class="no-photo">
+                                    No Photo Available
+                                </div>
+                            `;
+
+                        return `
+                            <div class="person-card">
+
+                                <div class="person-image">
+                                    ${photoHTML}
+                                </div>
+
+                                <div class="person-details">
+
+                                    <div class="person-id">
+                                        Person ID: ${person.Person_id}
+                                    </div>
+
+                                    <div class="person-counts">
+                                        IN: ${person.entries}<br>
+                                        OUT: ${person.exits}
+                                    </div>
+
+                                    <a
+                                        class="history-link"
+                                        href="/person/${person.Person_id}?date=${day.date}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        View History →
+                                    </a>
+
+                                </div>
+
+                            </div>
+                        `;
+
+                    }).join("");
+
+                    return `
+                        <section class="gallery-day">
+
+                            <div class="gallery-day-header">
+
+                                <div class="gallery-day-title">
+                                    ${formattedDate}
+                                </div>
+
+                                <div class="gallery-day-total">
+                                    ${persons.length} Persons
+                                </div>
+
+                            </div>
+
+                            <div class="gallery-day-grid">
+                                ${personsHTML}
+                            </div>
+
+                        </section>
+                    `;
+
+                }).join("");
+
+            } catch (error) {
+
+                console.error("Gallery error:", error);
+
+                summary.innerText =
+                    "Unable to load gallery information.";
+
+                container.innerHTML = `
+                    <div class="status-message">
+                        Could not load gallery.
+                        Please check whether the Flask server is running.
+                    </div>
+                `;
+
+            }
+        }
+
+        // Load gallery immediately
+        loadGallery();
+
+        // Refresh data every 5 seconds
+        setInterval(loadGallery, 5000);
+
+    </script>
+
+</body>
+</html>
