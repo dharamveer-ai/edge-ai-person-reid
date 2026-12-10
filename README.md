@@ -1,20 +1,22 @@
 # Edge-AI Room Occupancy & Person Re-Identification System
 
-A real-time computer-vision system that counts people entering and leaving a room, keeps a **stable identity for each person** even when tracking IDs change, and shows live occupancy analytics on a web dashboard. Designed to run on edge hardware (Raspberry Pi) and containerised with Docker for deployment on a 5G server.
+A real-time computer-vision system that counts people entering and leaving a room, keeps a **stable identity for each person** even when tracking IDs change, and shows live occupancy analytics on a web dashboard. Optimised with **OpenVINO** for fast CPU/edge inference, designed to run on edge hardware (Raspberry Pi) and containerised with Docker for deployment on a 5G server.
 
 ---
 
 ## Features
 
-**AI pipeline**
-- **Person detection** with YOLO (Ultralytics)
-- **Multi-person tracking** with ByteTrack
-- **Person Re-Identification (ReID)** using deep-learning appearance embeddings and cosine-similarity matching, with a multi-pose gallery per person
-- **Face recognition** as a second identity signal, with automatic fallback to ReID when the face is not clearly visible
-- **Quality filters** (crop size, blur) so only reliable crops are used for identity matching
-- **Virtual doorway** that detects ENTER / EXIT events and maps temporary Track IDs to permanent Person IDs
+**AI pipeline (`Python_Project/main.py`)**
+- **Person detection** with YOLO11n, exported to **OpenVINO** for faster inference on Intel hardware
+- **Multi-person tracking** with ByteTrack, using a tuned tracker config (`custom_bytetrack.yaml`)
+- **Body Re-Identification** with deep appearance embeddings, cosine-similarity matching and **multi-frame voting** (an identity is accepted only if at least 4 of 5 frames agree, with a minimum similarity margin over the next-best match)
+- **Face recognition** with InsightFace (ArcFace, `buffalo_l`), averaging several face samples per track
+- **Identity fusion with face veto**: face and body must agree; a clearly different face cancels a body-only match, and conflicting results are rejected instead of guessed
+- **Quality filters**: only crops of at least 150×250 px that pass a Laplacian blur check are used for identity matching
+- **Virtual line** across the frame that detects ENTER / EXIT crossings; events wait until the person's identity is confirmed, then are saved with an entry snapshot
+- Settings are **reloaded every second**, so thresholds changed on the dashboard apply without restarting
 
-**Live dashboard (Flask)**
+**Live dashboard (`dashboard.py`)**
 - Live annotated video stream with the room name overlay
 - Current occupancy, total entries, total exits and **unique persons today**
 - Occupancy status: **Normal / Near Capacity / Over Capacity** (configurable thresholds)
@@ -23,23 +25,23 @@ A real-time computer-vision system that counts people entering and leaving a roo
 - Recent events log and **per-person history** page for any date
 - **Date-wise person gallery** with the photo captured at entry
 - **Camera disconnected** alert (no frame for more than 5 seconds)
-- **Raspberry Pi health monitoring (planned)**: the dashboard already has endpoints and alerts for CPU temperature, CPU and RAM usage; the hardware module will be added during Raspberry Pi deployment
 - **Settings page** to change room, camera, AI thresholds, alerts and theme (dark / light) at runtime, with full input validation
+- **Raspberry Pi health monitoring (planned)**: endpoints and alerts for CPU temperature, CPU and RAM usage are ready; the hardware module will be added during Raspberry Pi deployment
 
 ---
 
 ## System Architecture
 
 ```
-┌──────────────────┐      MJPEG stream      ┌──────────────────────────┐
-│ camera_server.py │ ─────────────────────▶ │ main.py (AI pipeline)    │
-│ (port 5001)      │   /video               │ YOLO → ByteTrack → ReID  │
-└──────────────────┘                        │ + Face recognition       │
-                                            │ + Entry/Exit logic       │
-                                            └──────────┬───────────────┘
-                                                       │
-                         frames (/update_frame)        │  ENTER / EXIT events
-                         stats  (/update_stats)        │
+┌──────────────────┐   camera stream    ┌──────────────────────────────┐
+│ Webcam / IP cam  │ ─────────────────▶ │ Python_Project/main.py       │
+│ (or camera_      │                    │ YOLO11n (OpenVINO)           │
+│  server.py)      │                    │ → ByteTrack → Body ReID      │
+└──────────────────┘                    │ + InsightFace face matching  │
+                                        │ + virtual-line ENTER / EXIT  │
+                                        └──────────────┬───────────────┘
+                     annotated frames (/update_frame)  │   events, embeddings,
+                     live counts      (/update_stats)  │   occupancy history
                                                        ▼
 ┌──────────────────────────────┐            ┌──────────────────────────┐
 │ dashboard.py (port 5000)     │ ◀────────▶ │ person_database.db       │
@@ -47,20 +49,17 @@ A real-time computer-vision system that counts people entering and leaving a roo
 └──────────────────────────────┘            └──────────────────────────┘
 ```
 
-1. **`camera_server.py`** streams the camera as MJPEG on port 5001 (any IP camera URL also works).
-2. **`main.py`** reads the stream, runs detection, tracking and identity matching, writes ENTER/EXIT events to SQLite, and pushes annotated frames and live counts to the dashboard.
-3. **`dashboard.py`** serves the web dashboard on port 5000 and computes analytics from the database.
-
 ---
 
 ## Tech Stack
 
 | Area | Tools |
 |---|---|
-| Detection & tracking | YOLO (Ultralytics), ByteTrack |
-| Identity | Person ReID embeddings, face recognition, cosine similarity |
+| Detection & tracking | YOLO11n (Ultralytics), ByteTrack |
+| Inference optimisation | OpenVINO |
+| Identity | Body ReID embeddings, InsightFace (ArcFace `buffalo_l`), ONNX Runtime, cosine similarity |
 | Vision | OpenCV, NumPy |
-| Backend | Python, Flask, SQLite |
+| Backend | Python, Flask, SQLite, REST APIs |
 | Deployment | Docker, Raspberry Pi, 5G server |
 
 ---
@@ -69,20 +68,24 @@ A real-time computer-vision system that counts people entering and leaving a roo
 
 ```
 edge-ai-person-reid/
-├── main.py                  # AI pipeline: detection, tracking, ReID, entry/exit
-├── dashboard.py             # Flask dashboard and REST APIs
-├── camera_server.py         # Streams the laptop/USB camera as MJPEG
-├── settings_manager.py      # Loads and saves settings.json
-├── settings.json            # Room, camera, AI, alert and theme settings
-├── face_test.py             # Face recognition test script
-├── face_embedding_test.py   # Face embedding test script
-├── Python_Project/templates/
-│   ├── index.html           # Main dashboard
-│   ├── gallery.html         # Date-wise person gallery
-│   └── person_history.html  # Per-person event history
+├── dashboard.py                 # Flask dashboard and REST APIs (port 5000)
+├── camera_server.py             # Optional: streams a laptop/USB camera as MJPEG (port 5001)
+├── settings_manager.py          # Loads and saves settings.json
+├── settings.json                # Room, camera, AI, alert and theme settings
+├── face_test.py                 # Face recognition test script
+├── face_embedding_test.py       # Face embedding test script
+├── Python_Project/
+│   ├── main.py                  # AI pipeline: detection, tracking, ReID, face, entry/exit
+│   ├── custom_bytetrack.yaml    # Tuned ByteTrack configuration
+│   └── templates/
+│       ├── index.html           # Main dashboard
+│       ├── gallery.html         # Date-wise person gallery
+│       └── person_history.html  # Per-person event history
 ├── requirements.txt
 └── README.md
 ```
+
+Created locally at runtime (not in the repository): `person_database.db`, `captured_images/`, `Python_Project/yolo11n.pt` and `Python_Project/yolo11n_openvino_model/`.
 
 ---
 
@@ -90,12 +93,11 @@ edge-ai-person-reid/
 
 | Table | Purpose |
 |---|---|
-| `Persons` | One record per unique person |
-| `Events` | ENTER / EXIT events with Person ID and timestamp |
-| `Embeddings` | Stored ReID / face embeddings for matching |
-| `OccupancyHistory` | Occupancy value over time, used for hourly charts |
+| `Persons` | One row per unique person, with stored body (ReID) and face embeddings, plus day-wise entry and exit times |
+| `Events` | Every ENTER / EXIT event with Person ID and timestamp |
+| `OccupancyHistory` | Occupancy value after every event, used for hourly charts |
 
-The database file is created locally and is **not** included in this repository, because it contains personal data.
+The database contains personal data and is **not** included in this repository.
 
 ---
 
@@ -107,21 +109,32 @@ cd edge-ai-person-reid
 pip install -r requirements.txt
 ```
 
-Edit `settings.json` and set `camera.source` to your camera: `"0"` for the laptop webcam, or a stream URL such as `http://<camera-ip>:8080/video`.
+Download YOLO11n and export it to OpenVINO (one time):
 
-YOLO weights (`yolo11n.pt`) download automatically on the first run.
+```bash
+cd Python_Project
+python -c "from ultralytics import YOLO; YOLO('yolo11n.pt').export(format='openvino')"
+cd ..
+```
+
+The InsightFace `buffalo_l` model downloads automatically on the first run.
+
+Set the camera in `settings.json` → `camera.source`: `"0"` for the laptop webcam, or a stream URL such as `http://<camera-ip>:8080/video` (or `http://localhost:5001/video` when using `camera_server.py`).
 
 ## Run
 
-Open three terminals:
+Start the dashboard first, then the AI pipeline:
 
 ```bash
-python camera_server.py   # 1. camera stream  → http://localhost:5001/video
-python main.py            # 2. AI pipeline
-python dashboard.py       # 3. dashboard      → http://localhost:5000
+python dashboard.py              # 1. dashboard → http://localhost:5000
+python Python_Project/main.py    # 2. AI pipeline
 ```
 
-Then open **http://localhost:5000** in your browser.
+Open **http://localhost:5000** in your browser.
+
+**Keyboard controls** (in the terminal running `main.py`): `q` to stop, `r` to reset the database and captured images.
+
+> The current version of `main.py` uses `msvcrt` for keyboard input and `device="intel:gpu"` for OpenVINO, so it runs on Windows with an Intel GPU. Linux / Raspberry Pi support is part of the roadmap.
 
 ---
 
@@ -131,7 +144,7 @@ Then open **http://localhost:5000** in your browser.
 |---|---|
 | `room` | Name, capacity, maximum occupancy, evacuation rate per minute |
 | `camera` | Source, width, height, FPS |
-| `ai` | Detection confidence, tracking buffer, face / body / ReID / pose similarity thresholds |
+| `ai` | Detection confidence, detection sensitivity (blur threshold), tracking buffer, face / body / ReID / pose similarity thresholds |
 | `alerts` | Near- and over-capacity %, Raspberry Pi temperature limit, camera disconnect alert |
 | `appearance` | Dark / light theme, refresh interval |
 
@@ -158,10 +171,12 @@ All settings can also be changed from the dashboard's settings page.
 ## Roadmap
 
 - [x] Detection, tracking and ReID pipeline
-- [x] Face + ReID identity fusion
+- [x] OpenVINO-optimised YOLO inference
+- [x] Face + body identity fusion with face veto
 - [x] Entry/exit counting and occupancy analytics
 - [x] Web dashboard with gallery, history and camera status
 - [x] Docker deployment on a 5G server
+- [ ] Cross-platform keyboard handling and device selection (Linux / Raspberry Pi)
 - [ ] Raspberry Pi health module (temperature, CPU, RAM logging)
 - [ ] Fully on-device deployment on Raspberry Pi
 - [ ] Multi-camera identity management

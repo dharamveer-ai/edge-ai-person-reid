@@ -1,7 +1,14 @@
+# Web dashboard
 flask
+requests
+
+# Computer vision and detection
 opencv-python
 numpy
 ultralytics
-# Add the face-recognition and ReID libraries used in main.py below, for example:
-# torch
-# torchvision
+openvino
+pyyaml
+
+# Face recognition
+insightface
+onnxruntime
