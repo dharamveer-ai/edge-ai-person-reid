@@ -1,24 +1,37 @@
 {
     "room": {
-        "name": "Room 1",
-        "capacity": 10,
-        "max_occupancy": 10,
+        "name": "Communication LAB",
+        "capacity": 20,
+        "max_occupancy": 25,
         "evacuation_rate_per_minute": 5
     },
     "camera": {
-        "source": "http://YOUR_CAMERA_IP:8080/video",
-        "width": 1280,
-        "height": 720,
-        "fps": 30
+        "source": "0",
+        "width": 640,
+        "height": 480,
+        "fps": 15
     },
     "ai": {
         "confidence": 0.5,
         "detection_sensitivity": 0.5,
-        "reid_similarity": 0.8,
-        "pose_similarity": 0.98,
-        "tracking_buffer": 90
+        "tracking_buffer": 90,
+        "face_similarity": 0.45,
+        "face_different_person_max": 0.45,
+        "body_similarity": 0.985,
+        "reid_similarity": 0.97,
+        "pose_similarity": 0.98
+    },
+    "alerts": {
+        "near_capacity_percent": 80,
+        "over_capacity_percent": 100,
+        "pi_temperature_c": 75.0,
+        "camera_disconnected": true
     },
     "project": {
         "start_date": "2026-11-07"
+    },
+    "appearance": {
+        "theme": "dark",
+        "refresh_interval": 1000
     }
 }
