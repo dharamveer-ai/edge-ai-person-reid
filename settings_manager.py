@@ -21,7 +21,7 @@ DEFAULT_SETTINGS = {
     },
     "ai": {
         "confidence": 0.5,
-        "reid_similarity": 0.8,
+        "reid_similarity": 0.85,
         "pose_similarity": 0.98,
         "tracking_buffer": 90
     },
