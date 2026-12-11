@@ -1,10 +1,15 @@
-
 import json
 import os
 import tempfile
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-SETTINGS_FILE = os.path.join(BASE_DIR, "settings.json")
+
+# Shared data folder. Default: same folder as this file.
+# In Docker, DATA_DIR=/data so the dashboard and main.py share one settings.json.
+DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR)
+os.makedirs(DATA_DIR, exist_ok=True)
+
+SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
 
 DEFAULT_SETTINGS = {
     "room": {
@@ -44,7 +49,7 @@ DEFAULT_SETTINGS = {
 def load_settings():
     if not os.path.exists(SETTINGS_FILE):
         save_settings(DEFAULT_SETTINGS)
-        return DEFAULT_SETTINGS.copy()
+        return json.loads(json.dumps(DEFAULT_SETTINGS))
 
     try:
         with open(SETTINGS_FILE, "r", encoding="utf-8") as file:

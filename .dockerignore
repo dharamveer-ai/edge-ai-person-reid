@@ -1,0 +1,15 @@
+# Personal data - never copy into the image
+person_database.db*
+captured_images/
+data/
+
+# Generated at runtime / build
+Python_Project/custom_bytetrack_runtime.yaml
+Python_Project/yolo11n_openvino_model/
+__pycache__/
+*.pyc
+
+# Not needed in the image
+.git
+.gitignore
+*.md

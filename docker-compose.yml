@@ -1,0 +1,37 @@
+services:
+  dashboard:
+    build: .
+    image: edge-ai-person-reid:latest
+    container_name: occupancy-dashboard
+    command: python dashboard.py
+    ports:
+      - "5000:5000"
+    environment:
+      - DATA_DIR=/data
+      - TZ=Asia/Kolkata
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+
+  ai:
+    build: .
+    image: edge-ai-person-reid:latest
+    container_name: occupancy-ai
+    command: python Python_Project/main.py
+    environment:
+      - DATA_DIR=/data
+      - DASHBOARD_URL=http://dashboard:5000
+      - HEADLESS=1
+      - TZ=Asia/Kolkata
+    volumes:
+      - ./data:/data
+      - insightface-models:/root/.insightface
+    depends_on:
+      - dashboard
+    restart: unless-stopped
+    # Only if a USB camera is plugged directly into the server, remove the # below:
+    # devices:
+    #   - /dev/video0:/dev/video0
+
+volumes:
+  insightface-models:

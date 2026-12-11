@@ -67,8 +67,9 @@ app = Flask(
     static_folder=STATIC_DIR if os.path.isdir(STATIC_DIR) else None
 )
 
-DATABASE_PATH = os.path.join(BASE_DIR, "person_database.db")
-CAPTURED_IMAGES_DIR = os.path.join(BASE_DIR, "captured_images")
+DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR)
+DATABASE_PATH = os.path.join(DATA_DIR, "person_database.db")
+CAPTURED_IMAGES_DIR = os.path.join(DATA_DIR, "captured_images")
 os.makedirs(CAPTURED_IMAGES_DIR, exist_ok=True)
 
 print("DASHBOARD DATABASE PATH:", os.path.abspath(DATABASE_PATH))
