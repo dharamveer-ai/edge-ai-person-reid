@@ -417,7 +417,7 @@ def check_dashboard_connection():
         info = res.json()
     except (requests.RequestException, ValueError) as err:
         print(f"WARNING: Dashboard not reachable ({err})")
-        print("Start the dashboard first with: python app.py")
+        print("Start the dashboard first with: python dashboard.py")
         print("The program will keep running and connect when the dashboard starts.")
         return False
 
@@ -1111,16 +1111,19 @@ send_stats_to_dashboard(force=True)
 
 
 # --------------------------------------------------
-# MAIN TRACKING & RE-ID LOOP (CENTER DOT + HORIZONTAL LINE)
+# MAIN TRACKING & RE-ID LOOP (LINE-CROSSING ENTER / EXIT)
 # --------------------------------------------------
 
-# ---- LINE SETUP (change these 2 values if needed) ----
-# "vertical"   = line goes top-to-bottom. Walk LEFT -> RIGHT = ENTER, RIGHT -> LEFT = EXIT
-#                (use this when people walk sideways in front of the camera, e.g. laptop webcam)
-# "horizontal" = line goes left-to-right. Walk TOP -> BOTTOM = ENTER, BOTTOM -> TOP = EXIT
-#                (use this when the camera looks down at a door from above)
+# ---- LINE SETUP (change these values if needed) ----
+# "horizontal" = line goes left-to-right (camera above a door, people move TOP <-> BOTTOM)
+# "vertical"   = line goes top-to-bottom (people walk LEFT <-> RIGHT)
 LINE_ORIENTATION = "horizontal"
 LINE_POSITION_RATIO = 0.5   # 0.5 = line in the middle of the screen
+
+# Direction that counts as ENTER (the opposite direction counts as EXIT):
+#   horizontal line: "TOP_TO_BOTTOM" or "BOTTOM_TO_TOP"
+#   vertical line  : "LEFT_TO_RIGHT" or "RIGHT_TO_LEFT"
+ENTER_DIRECTION = "TOP_TO_BOTTOM"
 
 # Which point of the person is checked against the line:
 # "center" = middle of the green box (best for real door camera)
@@ -1129,6 +1132,17 @@ TRACK_POINT = "head"
 LINE_DEADZONE = 30          # Pixels above/below line to prevent jitter crossing
 EVENT_COOLDOWN_SEC = 2.5    # Minimum seconds between ENTER/EXIT events per person
 person_last_event_time = {}
+
+# True  = moving toward the BOTTOM / RIGHT side is ENTER
+# False = moving toward the TOP / LEFT side is ENTER
+ENTER_TOWARD_HIGH_SIDE = ENTER_DIRECTION in ("TOP_TO_BOTTOM", "LEFT_TO_RIGHT")
+
+if ENTER_DIRECTION not in ("TOP_TO_BOTTOM", "BOTTOM_TO_TOP", "LEFT_TO_RIGHT", "RIGHT_TO_LEFT"):
+    raise ValueError(
+        "ENTER_DIRECTION must be TOP_TO_BOTTOM, BOTTOM_TO_TOP, LEFT_TO_RIGHT or RIGHT_TO_LEFT"
+    )
+
+print(f"Line: {LINE_ORIENTATION} | ENTER direction: {ENTER_DIRECTION} | Track point: {TRACK_POINT}")
 
 key_reader = TerminalKeyReader()
 print(f"Streaming to dashboard at {DASHBOARD_URL} | Headless={HEADLESS_MODE}")
@@ -1168,14 +1182,22 @@ try:
 
         if LINE_ORIENTATION == "vertical":
             line_pos = int(frame_width * LINE_POSITION_RATIO)
-            outside_name, inside_name = "LEFT", "RIGHT"
+            low_name, high_name = "LEFT", "RIGHT"
             line_points = lambda p: ((p, 0), (p, frame_height))
         else:
             line_pos = int(frame_height * LINE_POSITION_RATIO)
-            outside_name, inside_name = "TOP", "BOTTOM"
+            low_name, high_name = "TOP", "BOTTOM"
             line_points = lambda p: ((0, p), (frame_width, p))
 
-        # Draw horizontal virtual threshold line and hysteresis buffer lines
+        # Which side is OUTSIDE and which is INSIDE depends on ENTER_DIRECTION
+        if ENTER_TOWARD_HIGH_SIDE:
+            outside_name, inside_name = low_name, high_name
+            low_zone, high_zone = "OUTSIDE", "INSIDE"
+        else:
+            outside_name, inside_name = high_name, low_name
+            low_zone, high_zone = "INSIDE", "OUTSIDE"
+
+        # Draw virtual threshold line and hysteresis buffer lines
         cv2.line(annotated_frame, *line_points(line_pos), (255, 255, 0), 2)
         cv2.line(annotated_frame, *line_points(line_pos - LINE_DEADZONE), (100, 100, 100), 1)
         cv2.line(annotated_frame, *line_points(line_pos + LINE_DEADZONE), (100, 100, 100), 1)
@@ -1226,7 +1248,7 @@ try:
                     save_pending_face_embeddings(track_id, person_id)
                     process_pending_events(track_id, person_id)
 
-                # 3. Center dot line-crossing check
+                # 3. Line-crossing check
                 #    OUTSIDE side -> INSIDE side = ENTER, INSIDE side -> OUTSIDE side = EXIT
                 if LINE_ORIENTATION == "vertical":
                     point = center_x
@@ -1239,9 +1261,9 @@ try:
                     dot_x, dot_y = center_x, center_y
 
                 if point < (line_pos - LINE_DEADZONE):
-                    current_zone = "OUTSIDE"
+                    current_zone = low_zone
                 elif point > (line_pos + LINE_DEADZONE):
-                    current_zone = "INSIDE"
+                    current_zone = high_zone
                 else:
                     current_zone = None
 
@@ -1268,7 +1290,7 @@ try:
                             print(f"LINE CROSSED by Track {track_id} ({event_type}). Waiting for person ID...")
                             pending_events.setdefault(track_id, []).append((event_type, event_crop))
 
-                # Draw bounding box and prominent center tracking dot (spot)
+                # Draw bounding box and prominent tracking dot (spot)
                 box_color = (0, 255, 0) if person_id is not None else (0, 165, 255)
                 dot_color = (0, 0, 255) if point >= line_pos else (255, 0, 255)
 
