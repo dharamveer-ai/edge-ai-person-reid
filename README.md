@@ -1,6 +1,6 @@
 # Edge-AI Room Occupancy & Person Re-Identification System
 
-A real-time computer-vision system that counts people entering and leaving a room, keeps a **stable identity for each person** even when tracking IDs change, and shows live occupancy analytics on a web dashboard. Optimised with **OpenVINO** for fast CPU/edge inference, designed to run on edge hardware (Raspberry Pi) and packaged with **Docker** for deployment on a 5G server.
+A real-time computer-vision system that counts people entering and leaving a room, keeps a **stable identity for each person** even when tracking IDs change, and shows live occupancy analytics on a web dashboard. Optimised with **OpenVINO** for fast CPU/edge inference, packaged with **Docker**, and deployed and tested on **Raspberry Pi** and a **5G server**.
 
 ---
 
@@ -28,7 +28,7 @@ A real-time computer-vision system that counts people entering and leaving a roo
 - **Date-wise person gallery** with the photo captured at entry
 - **Camera disconnected** alert (no frame for more than 5 seconds)
 - **Settings page** to change room, camera, AI thresholds, alerts and theme (dark / light) at runtime, with full input validation
-- **Raspberry Pi health monitoring (planned)**: endpoints and alerts for CPU temperature, CPU and RAM usage are ready; the hardware module will be added during Raspberry Pi deployment
+- **Raspberry Pi health monitoring (planned)**: endpoints and alerts for CPU temperature, CPU and RAM usage are ready; the hardware module is still to be added
 
 ---
 
@@ -277,9 +277,9 @@ All settings can also be changed from the dashboard's settings page.
 - [x] Reliable dashboard connection (startup check, proxy bypass, auto-resend)
 - [x] Configurable line orientation, ENTER direction and tracking point
 - [x] Docker image and Docker Compose setup (dashboard + AI containers)
-- [ ] Verify the full pipeline in Docker with a live IP / 5G camera on the lab server
+- [x] Verify the full pipeline in Docker with a live IP / 5G camera on the lab server
 - [ ] Raspberry Pi health module (temperature, CPU, RAM logging)
-- [ ] Fully on-device deployment on Raspberry Pi
+- [x] Fully on-device deployment on Raspberry Pi
 - [ ] Multi-camera identity management
 
 ---
