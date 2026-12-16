@@ -1,6 +1,6 @@
 # Edge-AI Room Occupancy & Person Re-Identification System
 
-A real-time computer-vision system that counts people entering and leaving a room, keeps a **stable identity for each person** even when tracking IDs change, and shows live occupancy analytics on a web dashboard. Optimised with **OpenVINO** for fast CPU/edge inference, packaged with **Docker**, and deployed and tested on **Raspberry Pi** and a **5G server**.
+A real-time computer-vision system that counts people entering and leaving a room, keeps a **stable identity for each person** even when tracking IDs change, and shows live occupancy analytics on a web dashboard. Optimised with **OpenVINO** for fast CPU/edge inference, packaged with **Docker Compose**, and deployed on a **Raspberry Pi** (on-device) and on an **Ubuntu PC** and a **5G lab server** (Docker).
 
 ---
 
@@ -65,6 +65,17 @@ Both programs share the same `settings.json`, `person_database.db` and `captured
 | Vision | OpenCV, NumPy |
 | Backend | Python, Flask, SQLite, REST APIs |
 | Deployment | Docker, Docker Compose, Raspberry Pi, 5G server |
+
+---
+
+## Deployment Environments
+
+| Environment | How it runs | Notes |
+|---|---|---|
+| Windows laptop | Python directly | Development and testing with a webcam or a video file |
+| Raspberry Pi | Full pipeline on the device | See "Setup (without Docker)". The Docker image in this repository is built for x86-64; on ARM64 run with Python or build the image on the Pi itself |
+| Ubuntu PC | Docker Compose | No webcam, so it uses a video file or an RTSP source |
+| 5G lab server (Ubuntu 20.04) | Docker Compose | IP camera read over RTSP; the dashboard is opened from other lab computers |
 
 ---
 
@@ -156,6 +167,13 @@ The project runs as two containers built from the same image:
 
 Both containers share the `data/` folder, which holds `settings.json`, `person_database.db` and `captured_images/`. The data stays on the host and is never copied into the image.
 
+**Prerequisites:** Docker Engine with the Compose plugin (`docker compose version` must work) and Git. On Ubuntu, follow the [official install guide](https://docs.docker.com/engine/install/ubuntu/), then allow your user to run Docker without `sudo`:
+
+```bash
+sudo usermod -aG docker $USER    # then log out and log in again
+docker run --rm hello-world
+```
+
 **1. Get the code and prepare the data folder**
 
 ```bash
@@ -184,7 +202,7 @@ The first build downloads PyTorch (CPU), OpenVINO and the YOLO model, and can ta
 
 | Task | Command |
 |---|---|
-| Stop all containers | `docker compose down` |
+| Stop and remove the containers (the image, `data/` and the model volume are kept) | `docker compose down` |
 | Change the camera source | edit `data/settings.json`, then `docker compose restart ai` |
 | Update after `git pull` | `docker compose up -d --build` |
 | Start only the dashboard | `docker compose up -d dashboard` |
@@ -192,9 +210,28 @@ The first build downloads PyTorch (CPU), OpenVINO and the YOLO model, and can ta
 
 Notes:
 - The image uses CPU-only PyTorch and OpenVINO, so no GPU is required. The time zone is set to `Asia/Kolkata`.
-- The InsightFace model is downloaded on the first run and stored in the `insightface-models` Docker volume. Do **not** use `docker compose down -v`, because it deletes this volume.
+- The InsightFace model (about 275 MB) is downloaded on the first run of the `ai` container and stored in the `insightface-models` Docker volume. On a slow network this can take a long time, and the pipeline does not start until it finishes, so do not restart the container meanwhile. Do **not** use `docker compose down -v`, because it deletes this volume.
+- The container reads only `data/settings.json` (not the `settings.json` in the project root), and it reads the camera source when it starts, so run `docker compose restart ai` after editing it.
 - For a USB camera plugged into the server, uncomment the `devices:` lines in `docker-compose.yml`.
 - On networks with a proxy, build with `docker compose build --build-arg HTTP_PROXY=http://PROXY:PORT --build-arg HTTPS_PROXY=http://PROXY:PORT`.
+
+### Open the dashboard from another computer
+
+Docker runs only on the server; other computers need nothing but a browser.
+
+1. On the server, find its IP address: `hostname -I`
+2. On any computer in the same network, open `http://SERVER-IP:5000` (not `0.0.0.0` or `localhost`, which only work on the server).
+3. If it does not open, allow the port in the server firewall: `sudo ufw allow 5000/tcp`
+
+The port mapping is the `ports:` line of the `dashboard` service in `docker-compose.yml`:
+
+| Line | Result |
+|---|---|
+| `"5000:5000"` | Reachable at `http://SERVER-IP:5000` from the whole network |
+| `"8080:5000"` | Reachable at `http://SERVER-IP:8080` |
+| `"127.0.0.1:5000:5000"` | Reachable only on the server itself |
+
+Keep the right-hand number at `5000`, because it must match the port in `dashboard.py`. The server IP may change on a DHCP network, so ask the network administrator for a reserved IP.
 
 ---
 
@@ -223,6 +260,7 @@ Each person's label shows their current side: `[OUTSIDE]`, `[INSIDE]` or `[-]` (
 | `camera` | Source, width, height, FPS |
 | `ai` | Detection confidence, detection sensitivity, tracking buffer, face / body / ReID / pose similarity thresholds |
 | `alerts` | Near- and over-capacity %, Raspberry Pi temperature limit, camera disconnect alert |
+| `project` | Project start date (used for day-wise numbering) |
 | `appearance` | Dark / light theme, refresh interval |
 
 All settings can also be changed from the dashboard's settings page.
@@ -263,6 +301,11 @@ All settings can also be changed from the dashboard's settings page.
 - **KPIs stay at 0:** no line crossing has happened yet. Check the person's label and make sure the dot passes fully beyond both grey lines.
 - **Dot does not cross a horizontal line:** when sitting close to the camera, the box fills the whole frame. Use `TRACK_POINT = "head"`, stand farther back, or use a vertical line for testing.
 - **Hourly average looks like 0:** the average is time-weighted over the whole hour, so short visits give very small values. Check the peak line instead.
+- **`permission denied` when running `docker`:** run `sudo usermod -aG docker $USER`, then log out and log in again.
+- **Dashboard shows "camera disconnected":** it only means that no frame arrived from `main.py` for 5 seconds. Check `docker compose ps` and `docker compose logs --tail 40 ai`, and run `docker compose restart ai` after changing the source in `data/settings.json`.
+- **`ai` container is Up but there is no video on the first start:** the InsightFace model is still downloading. Wait for `Face Recognition Model Loaded Successfully` in the logs.
+- **Camera opens in VLC but not in Docker:** VLC may run on another computer. The server that runs Docker must also reach the camera, so test with `ping CAMERA-IP` from the server.
+- **Dashboard does not open from another computer:** use `http://SERVER-IP:5000`, check that `docker compose ps` shows `0.0.0.0:5000->5000/tcp`, run `sudo ufw allow 5000/tcp`, and make sure both computers are on the same network. If a proxy error appears, add the server IP to the browser's proxy exceptions.
 
 ---
 
@@ -287,6 +330,8 @@ All settings can also be changed from the dashboard's settings page.
 ## Privacy
 
 This project processes images of people. Captured photos, embeddings and the database stay on the local device and are excluded from this repository via `.gitignore` and `.dockerignore`. Use it only where people have been informed and have given consent.
+
+The dashboard has no login: anyone who can reach port 5000 can see the live video, the captured photos and the gallery, so keep it on a trusted network.
 
 ---
 
